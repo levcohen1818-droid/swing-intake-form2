@@ -5,6 +5,7 @@
 <title>Client Intake — Swing Strategies</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
     --paper:#EEF2F6;
@@ -617,6 +618,30 @@ let state = {};
 LIST_KEYS.forEach(k => state[k] = []);
 let currentStep = 0;
 
+const SUPABASE_URL = "https://zdebjkghxmeovlkdfcoq.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkZWJqa2doeG1lb3Zsa2RmY29xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwNjE2MjgsImV4cCI6MjA5OTYzNzYyOH0.sUawcSfX6o_V6sF9prkI8ByP4nurPVUCtK6w_8ujy_8";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+async function submitToSupabase(){
+  const payload = {};
+  SCALAR_IDS.forEach(k => payload[k] = state[k] || "");
+  LIST_KEYS.forEach(k => payload[k] = state[k] || []);
+
+  try{
+    const { error } = await supabaseClient
+      .from('intake_submissions')
+      .insert([{
+        client_legal_name: state.client_legal_name || "unnamed_client",
+        payload: payload
+      }]);
+    if(error) throw error;
+    return true;
+  }catch(err){
+    console.error('Supabase submit failed:', err);
+    return false;
+  }
+}
+
 const STORAGE_KEY = 'intake-draft-v1';
 
 function buildSteps(){
@@ -899,7 +924,7 @@ function triggerDownload(filename, content, mime){
   URL.revokeObjectURL(url);
 }
 
-function downloadWorkspaceFiles(){
+async function downloadWorkspaceFiles(){
   const slug = slugify(state.client_legal_name);
 
   triggerDownload(`${slug}_instructions.txt`, buildInstructions(), 'text/plain');
@@ -910,6 +935,14 @@ function downloadWorkspaceFiles(){
 
   document.getElementById('downloadState').textContent =
     `Downloaded ${slug}_instructions.txt and ${slug}_knowledge.md — paste the first into Project instructions, upload the second as Project knowledge.`;
+
+  const saved = await submitToSupabase();
+  const stateEl = document.getElementById('downloadState');
+  if(saved){
+    stateEl.textContent += ' Submission also saved.';
+  }else{
+    stateEl.textContent += ' (Note: could not save a copy to the database, but your files downloaded fine.)';
+  }
 }
 
 function downloadRawJSON(){
