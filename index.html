@@ -296,7 +296,7 @@
     <ul class="steps" id="steps"></ul>
     <p class="rail-note">
       This form runs entirely in your browser. Nothing is sent anywhere until
-      you download the JSON file at the end. Your progress is saved locally
+      you download the file at the end. Your progress is saved locally
       so you can leave and come back.
     </p>
   </nav>
@@ -557,15 +557,14 @@
     <!-- SECTION 6: REVIEW -->
     <section class="panel" data-step="5">
       <p class="section-tag">06 — Review</p>
-      <h2>Check it, then generate the files</h2>
+      <h2>Check it, then generate the file</h2>
 
       <div class="summary-card">
         <h3>What happens next</h3>
         <p style="margin:0;font-size:13.5px;">
-          Downloading gives you two files, ready to drop into the client's Project:
-          one for <strong>Project instructions</strong>, one for <strong>Project
-          knowledge</strong>. Any field left blank below will show up in those
-          files as <strong>"Not provided"</strong>, not as a guess.
+          Downloading gives you one file, ready to drop into the client's Project
+          as <strong>Project knowledge</strong>. Any field left blank below will
+          show up in that file as <strong>"Not provided"</strong>, not as a guess.
         </p>
       </div>
 
@@ -573,7 +572,7 @@
 
       <div class="nav-buttons">
         <button class="btn ghost" id="backToStart" type="button">← Back to edit</button>
-        <button class="btn finish" id="downloadBtn" type="button">Download instructions + knowledge doc</button>
+        <button class="btn finish" id="downloadBtn" type="button">Download knowledge doc</button>
       </div>
       <p class="save-state" id="downloadState"></p>
       <p style="margin-top:14px;">
@@ -840,10 +839,17 @@ function renderInlineList(key){
   return val.join(', ');
 }
 
-function buildInstructions(){
-  return `CLIENT: ${getField('client_legal_name')}
-CLIENT TYPE: ${getField('client_type')}
+function buildWorkspaceDoc(){
+  const today = new Date().toISOString().slice(0,10);
+  return `# ${getField('client_legal_name')} — Client Workspace Reference
 
+CLIENT TYPE: ${getField('client_type')}
+Intake completed: ${getField('start_date')}
+Last updated: ${today}
+Internal contact: ${getField('swing_contact')} | Client contact: ${getField('client_contact')}, ${getField('client_title')}
+Engagement: ${getField('start_date')} to ${getField('end_date_or_key_deadline')}
+
+## Workspace Rules
 This is an isolated workspace for ${getField('client_legal_name')} only.
 Do not reference other clients or cross-apply context from other workspaces.
 
@@ -852,23 +858,13 @@ Required phrasing: ${renderInlineList('approved_terms')}
 Avoid: ${renderInlineList('avoided_terms')}
 Never say or reference: ${renderInlineList('no_gos')}
 
-For legislation or campaign finance figures, treat this workspace's knowledge
-doc as background only. Always verify current bill status, filer data, or
+For legislation or campaign finance figures, treat the Key Facts section below
+as background only. Always verify current bill status, filer data, or
 contribution figures through Swing Intel (LegiScan, FEC, CAL-ACCESS,
-FollowTheMoney) rather than relying on the intake doc, since these go stale.
+FollowTheMoney) rather than relying on this doc, since these go stale.
 
 Nothing produced in this workspace is public-facing or final without human
 review. Do not treat any draft as ready to send.
-`;
-}
-
-function buildKnowledgeDoc(){
-  const today = new Date().toISOString().slice(0,10);
-  return `# ${getField('client_legal_name')} — Client Workspace Reference
-Intake completed: ${getField('start_date')}
-Last updated: ${today}
-Internal contact: ${getField('swing_contact')} | Client contact: ${getField('client_contact')}, ${getField('client_title')}
-Engagement: ${getField('start_date')} to ${getField('end_date_or_key_deadline')}
 
 ## Background
 ${getField('background_paragraph')}
@@ -927,21 +923,17 @@ function triggerDownload(filename, content, mime){
 async function downloadWorkspaceFiles(){
   const slug = slugify(state.client_legal_name);
 
-  triggerDownload(`${slug}_instructions.txt`, buildInstructions(), 'text/plain');
-  // Slight delay so browsers don't treat the second download as a blocked popup.
-  setTimeout(() => {
-    triggerDownload(`${slug}_knowledge.md`, buildKnowledgeDoc(), 'text/markdown');
-  }, 300);
+  triggerDownload(`${slug}_knowledge.md`, buildWorkspaceDoc(), 'text/markdown');
 
-  document.getElementById('downloadState').textContent =
-    `Downloaded ${slug}_instructions.txt and ${slug}_knowledge.md — paste the first into Project instructions, upload the second as Project knowledge.`;
+  const stateEl = document.getElementById('downloadState');
+  stateEl.textContent =
+    `Downloaded ${slug}_knowledge.md — upload it as Project knowledge for this client's workspace.`;
 
   const saved = await submitToSupabase();
-  const stateEl = document.getElementById('downloadState');
   if(saved){
     stateEl.textContent += ' Submission also saved.';
   }else{
-    stateEl.textContent += ' (Note: could not save a copy to the database, but your files downloaded fine.)';
+    stateEl.textContent += ' (Note: could not save a copy to the database, but your file downloaded fine.)';
   }
 }
 
